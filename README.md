@@ -1,0 +1,31 @@
+```
+     __  ______
+     \ \/ /  _ \ ___   __ _ _   _  ___
+      \  /| |_) / _ \ / _` | | | |/ _ \
+      /  \|  _ < (_) | (_| | |_| |  __/
+     /_/\_\_| \_\___/ \__, |\__,_|\___|
+                      |___/
+   o()xxxx[{:::::::::::::::::::::::::::::>
+
+   ------------------        -------------
+   |....*...........|        |...........|
+   |......@.........+########+.....%.....|
+   |..]........K....|        |.......!...|
+   ------------------        -------------
+
+                 XRogue 8.0
+     by Robert J. Pietkivitch, June 1991
+
+         based on Advanced Rogue 7.7
+   (1986) by Michael Morgan and Ken Dalka,
+
+      based on Super-Rogue 8.0 (1982)
+        by Robert D. Kindelberger,
+
+            based on Rogue 3.6
+          (1981) by Michael Toy,
+        Ken Arnold and Glenn Wichman
+
+   In memoriam Robert J. "Bob" Pietkivitch,
+       1955-2002.  He will be missed.
+```
