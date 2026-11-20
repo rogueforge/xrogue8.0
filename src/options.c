@@ -125,7 +125,7 @@ register int oy, ox;
     {
         wmove(win, oy, ox);
         draw(win);
-        switch (wgetch(win))
+        switch (readchar(win))
         {
             case '\n':
             case '\r':
@@ -165,7 +165,7 @@ WINDOW *win;
     {
         wmove(win, oy, ox);
         draw(win);
-        switch (wgetch(win))
+        switch (readchar(win))
         {
             case 't':
             case 'T':
@@ -215,7 +215,7 @@ WINDOW *win;
      * loop reading in the string, and put it in a temporary buffer
      */
     for (sp = buf;
-        (c = wgetch(win)) != '\n'       && 
+        (c = readchar(win)) != '\n'       && 
         c != '\r'                       && 
         c != '\033'                     && 
         c != '\007'                     &&
@@ -231,7 +231,7 @@ WINDOW *win;
         else if (c == _tty.c_cc[VERASE]) /* process erase character */
 #endif
 #ifdef USG5_2
-        else if (c == erasechar()) /* process erase character */
+        else if (c == erasechar() || c == '\b' || c == 0177) /* erase */
 #endif
         {
             if (sp > buf)
@@ -251,7 +251,7 @@ WINDOW *win;
         else if (c == _tty.c_cc[VKILL])  /* process kill character */
 #endif
 #ifdef USG5_2
-        else if (c == killchar()) /* process kill character */
+        else if (c == killchar() || c == CTRL('U')) /* kill the line */
 #endif
         {
             sp = buf;
@@ -261,19 +261,20 @@ WINDOW *win;
         else if (sp == buf)
             if (c == '-' && win == hw)  /* To move back a line in hw */
                 break;
-            else if (c == '~')
-            {
-                strcpy(buf, home);
-                waddstr(win, home);
-                sp += strlen(home);
-                continue;
-            }
         *sp++ = c;
         waddstr(win, unctrl(c));
     }
     *sp = '\0';
     if (sp > buf)       /* only change option if something has been typed */
-        strucpy(opt, buf, strlen(buf));
+        if ((opt == file_name || opt == score_file) && buf[0] == '~'
+            && strlen(home) + strlen(buf) < LINELEN)
+        {
+            strcpy(prbuf, buf[1] == '/' ? buf + 2 : buf + 1);
+            strcpy(opt, home);          /* a file in the home directory */
+            strcat(opt, prbuf);
+        }
+        else
+            strucpy(opt, buf, strlen(buf));
     wmove(win, oy, ox);
     waddstr(win, opt);
     waddch(win, '\n');

@@ -88,6 +88,8 @@ void
 byebye(n)
 int n;
 {
+    if (rg_playing())           /* a file being played back is cut short */
+        rg_refuse("Sorry, saved game was not played back.");
     if (!isendwin()) {
         clear();
         endwin();
@@ -224,6 +226,8 @@ short monst;
     void endit();
     char *packend;
 
+    if (!rg_result(amount, flags, monst))
+        mvaddstr(lines - 2, 0, "Sorry, no record of this game could be written.");
     signal(SIGINT, byebye);
     if (level == 0 && max_level == 0) 
         amount = 0; /*don't count if quit early */
@@ -749,7 +753,7 @@ char *howso;
                         cnt = 1;
                         mvaddstr(lines - 1, 0, morestr);
                         refresh();
-                        wait_for(' ');
+                        rg_space();
                         clear();
                 }
         }
@@ -795,7 +799,7 @@ total_winner()
     }
     mvaddstr(lines - 1, 0, spacemsg);
     refresh();
-    wait_for(' ');
+    rg_space();
     clear();
     mvaddstr(0, 0, "   Worth  Item");
     oldpurse = purse;

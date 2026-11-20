@@ -102,7 +102,8 @@ command()
                 }
                 else if (count) ch = countch;
                 else {
-                    ch = wgetch(cw);
+                    rg_safe();
+                    ch = readchar(cw);
                     if (mpos != 0 && !running)  /* Erase message if its there */
                         msg("");
                 }
@@ -117,7 +118,7 @@ command()
                     while (isascii(ch) && isdigit(ch))
                     {
                         count = count * 10 + (ch - '0');
-                        ch = wgetch(cw);
+                        ch = readchar(cw);
                     }
                     countch = ch;
                     /*
@@ -158,7 +159,7 @@ command()
                         if (count && !newcount)
                             ch = direction;
                         else
-                            ch = wgetch(cw);
+                            ch = readchar(cw);
                         switch (ch)
                         {
                             case 'h': case 'j': case 'k': case 'l':
@@ -436,7 +437,7 @@ command()
                         }
                         else
                         {
-                            if (waswizard || passwd())
+                            if (waswizard || rg_passwd())
                             {
                                 msg("Welcome, O Mighty Wizard! ");
                                 wizard = waswizard = TRUE;
@@ -677,6 +678,8 @@ int a;
     	wmove(hw, 12, 30);
 	wprintw(hw, "Good-bye!");
     	draw(hw);
+        if (rg_playing())	/* a file being played back is cut short */
+            rg_refuse("Sorry, saved game was not played back.");
         endwin();
 #ifdef PC7300
         endhardwin();
@@ -1054,6 +1057,16 @@ shell()
     wclear(hw);
     wmove(hw, lines-1, 0);
     draw(hw);
+    /*
+     * A saved game being played back runs no shell and leaves the
+     * terminal alone: it only takes the keys that ended the one it ran
+     */
+    if (rg_playing())
+    {
+        wait_for('\n');
+        restscr(cw);
+        return;
+    }
     endwin();
     in_shell = TRUE;
     fflush(stdout);
@@ -1104,13 +1117,13 @@ nameit()
     char answer;
 
     msg("Name monster or item (m or i)? ");
-    answer = wgetch(cw);
+    answer = readchar(cw);
     mpos = 0;
 
     while (answer != 'm' && answer != 'i' && answer != ESC) {
         mpos = 0;
         msg("Please specify m or i, for monster or item - ");
-        answer = wgetch(cw);
+        answer = readchar(cw);
     }
 
     switch (answer) {

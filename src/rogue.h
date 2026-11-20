@@ -247,6 +247,17 @@ extern char toupper();
 #define until(expr) while(!(expr))
 #define ce(a, b) ((a).x == (b).x && (a).y == (b).y)
 #define draw(window) wrefresh(window)
+
+/*
+ * While a saved game is played back, nothing is drawn: see rg.c
+ */
+#undef refresh
+#define refresh()	rg_wrefresh(stdscr)
+#define wrefresh(win)	rg_wrefresh(win)
+#undef erasechar
+#define erasechar()	rg_erasechar()
+#undef killchar
+#define killchar()	rg_killchar()
 #ifdef USG5_2
 #define newfont(window) if (funfont) wattron(window, A_ALTCHARSET);
 #define nofont(window) if (funfont) wattroff(window, A_ALTCHARSET);
@@ -1207,7 +1218,8 @@ int	bugkill(), nohaste(), spell_recovery(), doctor(), runners(), swander(),
 
 bool	blue_light(), can_blink(), creat_mons(), add_pack(), invisible(),
 	straight_shot(), maze_view(), lit_room(), get_delta(), save_file(),
-	save_game(), m_use_it(), m_use_pack(), get_dir(), need_dir(),passwd();
+	save_game(), save_it(), m_use_it(), m_use_pack(), get_dir(),
+	need_dir(),passwd();
 
 long	lseek(), check_level(), encread(), get_worth(), encwrite();
 
@@ -1340,6 +1352,7 @@ extern bool door_stop;                  /* Stop running when we pass a door */
 extern bool jump;                       /* Show running as series of jumps */
 extern bool slow_invent;                /* Inventory one line at a time */
 extern bool def_attr;                   /* True for default attributes */
+extern bool super_wizard;               /* SUPER was YES as the game started */
 extern bool firstmove;                  /* First move after setting door_stop */
 extern bool waswizard;                  /* Was a wizard sometime */
 extern bool askme;                      /* Ask about unidentified things */

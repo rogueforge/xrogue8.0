@@ -35,8 +35,11 @@ char *sbrk();
 
 static STAT sbuf;
 
+/*
+ * ask where to save the game, and save it
+ */
 bool
-save_game()
+save_it()
 {
     register int savefd;
     register int c;
@@ -51,8 +54,12 @@ save_game()
         msg("Save file (%s)? ", file_name);
         do
         {
-            c = wgetch(cw);
-            if (c == ESC) return(0);
+            c = readchar(cw);
+            if (c == ESC)
+            {
+                msg("");
+                return(0);
+            }
         } while (c != 'n' && c != 'N' && c != 'y' && c != 'Y');
         mpos = 0;
         if (c == 'y' || c == 'Y')
@@ -71,6 +78,12 @@ save_game()
         {
             msg("");
             return FALSE;
+        }
+        if (buf[0] == '~' && strlen(home) + strlen(buf) < LINELEN)
+        {
+            strcpy(prbuf, buf[1] == '/' ? buf + 2 : buf + 1);
+            strcpy(buf, home);          /* a file in the home directory */
+            strcat(buf, prbuf);
         }
         strcpy(file_name, buf);
 gotfile:
@@ -94,7 +107,7 @@ gotfile:
 }
 
 /*
- * automatically save a file.  This is used if a HUP signal is recieved
+ * end the game on a hangup or a terminate.  Only S saves a game.
  */
 
 void
@@ -105,6 +118,9 @@ auto_save()
 
     for (i = 0; i < NSIG; i++)
         signal(i, SIG_IGN);
+    if (rg_playing())           /* a file being played back is cut short */
+        rg_refuse("Sorry, saved game was not played back.");
+#ifdef notdef                   /* a hangup saved the game */
     if (file_name[0] != '\0'    && 
         pstats.s_hpt > 0        &&
 #ifdef BSD
@@ -113,6 +129,7 @@ auto_save()
         (savefd = open(file_name, O_WRONLY|O_CREAT|O_TRUNC, 0600)) >= 0)
 #endif
         save_file(savefd);
+#endif
     endwin();
 #ifdef PC7300
     endhardwin();
@@ -128,17 +145,26 @@ bool
 save_file(savefd)
 register int savefd;
 {
+#ifdef notdef
     register unsigned long num_to_write, num_written;
+#else
+    register bool ok;
+#endif
 
     wmove(cw, lines-1, 0);
     draw(cw);
     lseek(savefd, 0L, 0);
+#ifdef notdef
     fstat(savefd, &sbuf);
     num_to_write = sbrk(0L) - version;
     num_written = ENCWRITE((char *)((long)version), num_to_write, savefd);
     close(savefd);
     if (num_to_write == num_written) return(TRUE);
     else return(FALSE);
+#else
+    ok = rg_save(savefd);
+    return (close(savefd) == 0 && ok);
+#endif
 }
 
 restore(file, envp)
@@ -148,10 +174,12 @@ char **envp;
     register int inf;
     extern char **environ;
     char buf[LINELEN];
+#ifdef notdef
     char *newterm;                   /* For new terminal type */
-    STAT sbuf2;
     int oldcol, oldline;        /* Old number of columns and lines */
     char *brk();
+#endif
+    STAT sbuf2;
 
     if (strcmp(file, "-r") == 0)
         file = file_name;
@@ -172,6 +200,10 @@ char **envp;
 
     fstat(inf, &sbuf2);
     fflush(stdout);
+    lseek(inf, 0L, 0);
+    if (!rg_load(inf, (long) sbuf2.st_size))
+        return FALSE;
+#ifdef notdef
     brk(version + sbuf2.st_size);
     /*
      * Added the following #ifdef to re-initialize the screen
@@ -249,18 +281,18 @@ char **envp;
         }
 #endif
     }
+#endif
 
     /*
      * defeat multiple restarting from the same place
      */
-    if (!wizard) {
-        if (sbuf2.st_nlink != 1) {
+    if (!wizard && !rg_checking()) {
+        if (sbuf2.st_nlink != 1 || (lstat(file, &sbuf) >= 0 &&
+            (sbuf.st_mode & S_IFMT) == S_IFLNK)) {
             printf("Cannot restore from a linked file\n");
-#ifdef i386
-	endwin();  /* added because of initscr() above */
-#endif
             return FALSE;
         }
+#ifdef notdef
         else if (unlink(file) < 0) {
             printf("Cannot unlink file\n");
 #ifdef i386
@@ -268,11 +300,14 @@ char **envp;
 #endif
             return FALSE;
         }
+#endif
     }
 
-    mpos = 0;
     environ = envp;
-    strcpy(file_name, file);
+    if (file != file_name)
+        strcpy(file_name, file);
+#ifdef notdef
+    mpos = 0;
     setup();
     clearok(curscr, TRUE);
     touchwin(cw);
@@ -280,6 +315,15 @@ char **envp;
     wait_for(' ');
     playit();
     /*NOTREACHED*/
+#else
+    if (!rg_play(file_name, inf, sbuf2.st_mtime))
+        return FALSE;
+    if (super_wizard)           /* SUPER as the game started */
+        setenv("SUPER", "YES", 1);
+    else
+        unsetenv("SUPER");
+    return TRUE;
+#endif
 }
 
 #define ENCWBSIZ        1024

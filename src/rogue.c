@@ -116,6 +116,7 @@ bool fight_flush = FALSE;
 bool terse = TRUE; 
 bool auto_pickup = FALSE;
 bool def_attr = FALSE;		/* default attributes */
+bool super_wizard = FALSE;	/* SUPER was YES as the game started */
 bool menu_overlay = TRUE;
 bool door_stop = TRUE;
 bool jump = TRUE; 

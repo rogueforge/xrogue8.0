@@ -411,6 +411,47 @@ line_two:
 }
 
 /*
+ * readchar:
+ *      Read a key from the player in the window win, or take the next
+ *      key of a saved game that is being played back (see rg.c).
+ *      Every key the game reads comes here, so that it can be kept.
+ *
+ *      The keys of a game are kept as chars of seven bits.  A key
+ *      above 0177 is kept as two, each with its top bit set: its upper
+ *      bits, then its lower seven.  The windows the game reads from
+ *      have the keypad on, and wgetch() gives a key from it as one of
+ *      curses' KEY_ codes, which run up to 0777.  A code above that,
+ *      which the game has no use for, is read past and not kept.  ERR
+ *      is not a key, and is not kept.
+ */
+
+readchar(win)
+WINDOW *win;
+{
+    register int ch;
+    char c, c2;
+
+    if (rg_replay(&c)) {
+        if ((c & 0200) == 0)
+            return c;
+        if (!rg_replay(&c2) || (c2 & 0200) == 0 || (c & 0177) > 3)
+            rg_refuse("Sorry, saved game is damaged.");
+        return (c & 0177) << 7 | (c2 & 0177);
+    }
+    while ((ch = wgetch(win)) > 0777)
+        continue;
+    if (ch == ERR)
+        return ch;
+    if (ch < 0200)
+        rg_key(ch);
+    else {
+        rg_key(0200 | ch >> 7);
+        rg_key(0200 | (ch & 0177));
+    }
+    return ch;
+}
+
+/*
  * wait_for
  *      Sit around until the guy types the right key
  */
@@ -422,12 +463,12 @@ register char ch;
 
     clearok(msgw, FALSE);
     if (ch == '\n') {
-        while ((c = wgetch(msgw)) != '\n' && c != '\r') {
+        while ((c = readchar(msgw)) != '\n' && c != '\r') {
             continue;
         }
     }
     else {
-        while (wgetch(msgw) != ch) {
+        while (readchar(msgw) != ch) {
             continue;
         }
     }

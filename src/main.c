@@ -129,10 +129,14 @@ char **envp;
         nice(19);       /* nice the max amount */
 #endif
 
+    /* SUPER: a saved game keeps it, and restore() puts it back */
+    super_wizard = (env = getenv("SUPER")) != NULL && strcmp(env, "YES") == 0;
     if (argc == 2)
-        if (!restore(argv[1], envp)) /* Note: restore will never return */
+        if (!restore(argv[1], envp)) /* Note: restore will now return */
             exit(1);
-    if (wizard && getenv("SEED") != NULL) {
+    if (rg_playing())
+        ;                       /* the saved game's dungeon */
+    else if (wizard && getenv("SEED") != NULL) {
         seed = atoi(getenv("SEED")); 
     }
     else {
@@ -474,6 +478,8 @@ int a;
 fatal(s)
 char *s;
 {
+    if (rg_playing())           /* a file being played back is cut short */
+        rg_refuse("Sorry, saved game was not played back.");
     clear();
     move(lines-2, 0);
     printw("%s", s);
@@ -599,7 +605,7 @@ playit()
     /*
      * parse environment declaration of options
      */
-    if ((opts = getenv("ROGUEOPTS")) != NULL)
+    if (!rg_playing() && (opts = getenv("ROGUEOPTS")) != NULL)
         parse_opts(opts);
 
     player.t_oldpos = hero;
