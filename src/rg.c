@@ -46,7 +46,7 @@
 #define GSTARTFILE(f)			/* nothing before encwrite() */
 #define GFILES		file_name, score_file
 #define GSCORENAME	score_file	/* the score file, */
-#define GSCOREFD	-1		/* which score() opens itself */
+#define GSCOREFD	score_fd	/* and as main() opened it */
 #define MAXSTR		LINELEN		/* the size of a line or a name */
 
 /* How a game starts */
