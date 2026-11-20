@@ -216,6 +216,7 @@ short monst;
     register int fd;
     long num_read;      
     bool locked = TRUE;
+    char *why = "was kept locked";      /* why the table is left alone */
     short upquest=0, wintype=0, uplevel=0, uptype=0;    /* For network updating */
     char upsystem[SYSLEN], uplogin[LOGLEN];
     char *thissys;      /* Holds the name of this system */
@@ -319,6 +320,10 @@ short monst;
     if (!waswizard || prflags == EDITSCORE)
         locked = hold_sc(fd);   /* closing the file lets it go */
     num_read = encread(compatstr, (long)(NUMSCORE * SCORELEN), fd); 
+    if (num_read < 0 && locked) {       /* not an empty file: leave it */
+        locked = FALSE;
+        why = "could not be read";
+    }
     scorein(compatstr, top_ten, num_read);      /* Convert it */
     for (scp = sc2 = top_ten; scp < &top_ten[NUMSCORE]; scp++)
         if ((scp - top_ten + 1) * SCORELEN <= num_read && scp->sc_score != 0
@@ -624,7 +629,7 @@ short monst;
             }
         }
         if (!locked)
-            printf("\nThe score file was kept locked, and %s.\n",
+            printf("\nThe score file %s, and %s.\n", why,
                 waswizard ? "is left as it is" : "this score is not in it");
 /*      if (prflags == EDITSCORE) endwin();     /* End editing windowing */
     }

@@ -381,7 +381,9 @@ int inf;
     total_read = 0;
     while (total_read < size) {
         rd_siz = size-total_read > ENCRBSIZ ? ENCRBSIZ : size-total_read;
-        if((rd_siz=read(inf,&start[total_read],rd_siz))==-1 || rd_siz==0)
+        if((rd_siz=read(inf,&start[total_read],rd_siz))==-1)
+                return -1;              /* not the same as an empty file */
+        if (rd_siz==0)
                 break;
         total_read += rd_siz;
     }
