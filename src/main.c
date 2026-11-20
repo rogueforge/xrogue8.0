@@ -342,9 +342,10 @@ char **envp;
     if (cols % 2 != 0) cols -=1;        /* must be even for maze code */
     if (lines > MAXLINES) lines = MAXLINES;
     if (lines % 2 != 0) lines -=1;      /* must be even for maze code */
-    if (lines < MAXLINES-4 || cols < MAXCOLS-10) { /* give player a break if larger font used */
+    if (lines < MAXLINES || cols < MAXCOLS) {
+        endwin();
         printf("\nERROR: screen size too small for rogue\n");
-        byebye();
+        exit(1);
     }
 
     /*
