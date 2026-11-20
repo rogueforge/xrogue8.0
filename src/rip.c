@@ -215,6 +215,7 @@ short monst;
     register int prflags = 0;
     register int fd;
     long num_read;      
+    bool locked = TRUE;
     short upquest=0, wintype=0, uplevel=0, uptype=0;    /* For network updating */
     char upsystem[SYSLEN], uplogin[LOGLEN];
     char *thissys;      /* Holds the name of this system */
@@ -316,7 +317,7 @@ short monst;
     compatstr = (char *) malloc(NUMSCORE * SCORELEN);
     if (compatstr == NULL) return;
     if (!waswizard || prflags == EDITSCORE)
-        hold_sc(fd);
+        locked = hold_sc(fd);   /* closing the file lets it go */
     num_read = encread(compatstr, (long)(NUMSCORE * SCORELEN), fd); 
     scorein(compatstr, top_ten, num_read);      /* Convert it */
     for (scp = sc2 = top_ten; scp < &top_ten[NUMSCORE]; scp++)
@@ -362,7 +363,7 @@ short monst;
     /*
      * Insert player in list if need be
      */
-    if (!waswizard) {
+    if (!waswizard && locked) {
         char *login;
 
         if (flags != UPDATE) {
@@ -541,7 +542,7 @@ short monst;
         endwin();       */
 
     if (prflags != EDITSCORE)
-        put_scores(top_ten, compatstr, outfd, !waswizard);
+        put_scores(top_ten, compatstr, outfd, !waswizard && locked);
     if (flags != UPDATE) {
         if (flags != SCOREIT) {
             clear();
@@ -622,10 +623,13 @@ short monst;
                 else printf("\n");
             }
         }
+        if (!locked)
+            printf("\nThe score file was kept locked, and %s.\n",
+                waswizard ? "is left as it is" : "this score is not in it");
 /*      if (prflags == EDITSCORE) endwin();     /* End editing windowing */
     }
     if (prflags == EDITSCORE)
-        put_scores(top_ten, compatstr, outfd, TRUE);
+        put_scores(top_ten, compatstr, outfd, locked);
 }
 
 put_scores(scores, compatstr, outfd, changed)
@@ -668,7 +672,7 @@ int fd;
     fl.l_type = F_WRLCK;
     for (cnt = 0; fcntl(fd, F_SETLK, &fl) < 0; cnt++)
     {
-        if (cnt == 5)
+        if (cnt == 9)
             return FALSE;
         sleep(1);
     }
