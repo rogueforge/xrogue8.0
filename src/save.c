@@ -304,8 +304,10 @@ char **envp;
     }
 
     environ = envp;
-    if (file != file_name)
-        strcpy(file_name, file);
+    if (file != file_name) {
+        strncpy(file_name, file, MAXPATH - 1);
+        file_name[MAXPATH - 1] = '\0';
+    }
 #ifdef notdef
     mpos = 0;
     setup();
