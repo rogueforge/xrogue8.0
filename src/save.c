@@ -183,7 +183,7 @@ char **envp;
 
     if (strcmp(file, "-r") == 0)
         file = file_name;
-    if ((inf = open(file, O_RDONLY)) < 0)
+    if ((inf = open(file, O_RDONLY)) < 0 || fstat(inf, &sbuf2) < 0)
     {
         perror(file);
         return FALSE;
@@ -198,7 +198,6 @@ char **envp;
         return FALSE;
     }
 
-    fstat(inf, &sbuf2);
     fflush(stdout);
     lseek(inf, 0L, 0);
     if (!rg_load(inf, (long) sbuf2.st_size))
