@@ -1,0 +1,111 @@
+#
+# Makefile for building xrogue 8.0 with gcc or clang on Linux
+#
+# CFLAGS may be replaced, with a distribution's own flags for one.
+# REQUIRED comes after it, so that nothing in CFLAGS undoes it, and
+# lets the compiler build the 1991 source as it stands:
+#
+#   -std=gnu89
+#	The source is C from before the 1989 standard: old-style
+#	function definitions, functions called without being declared
+#	and types left to default to int.  Later standards do not
+#	allow these.
+#   -w
+#	Silence the warnings that style draws.
+#   -DUSG5_2
+#	Build the System V Release 2 version, which uses only what
+#	curses itself offers and is the one that suits ncurses.
+#   -fsigned-char
+#	The source was written for machines on which a char is
+#	signed, the VAX and the 386 among them.  On ARM and several
+#	other machines it is not unless the compiler is told.
+#   -fwrapv
+#	gcc otherwise assumes that signed arithmetic never overflows,
+#	which code of this age does not.
+#   -fno-strict-aliasing
+#	At -O2 gcc assumes that pointers to different types never
+#	point at the same storage.  The source was written before
+#	that rule; options.c, for one, keeps pointers to its bool
+#	options as pointers to int.
+#
+# gcc and clang do not take all the same flags, and not every version
+# of either takes them all, so each of these is used only if $(CC)
+# accepts it:
+#
+#   -Wno-error=return-type
+#	Functions with no declared type return without a value,
+#	which clang makes an error.
+#   -Wno-error=incompatible-function-pointer-types
+#	Signal handlers are functions with no declared type, which
+#	makes them int and not void.  clang makes that an error too.
+#   -Wno-error=int-conversion
+#	NULL is given where an int is wanted, in rogue.c's tables of
+#	items and to do_panic(), as it could be when NULL was 0.
+#	clang and gcc 14 make that an error.
+#
+# SCOREFILE says where the scores are kept.  It is
+# ~/.local/xrogue8.0/scorefile unless it is given on the make line,
+# and make writes $(HOME) out when it builds, as open() does not
+# know ~.  'make -f Makefile.linux install' makes the directory it
+# goes in.  A xrogue installed set-id needs a SCOREFILE of its own,
+# in a directory that only the id it runs as can write: the default
+# is in the home directory of whoever built it.
+#
+# The wizard's password is checked with crypt(), which is in libcrypt.
+#
+CC=	gcc
+CFLAGS=	-O2 -g
+SCOREFILE= $(HOME)/.local/xrogue8.0/scorefile
+SF=	$(if $(SCOREFILE),-DSCOREFILE='"$(SCOREFILE)"')
+REQUIRED= -std=gnu89 -w -DUSG5_2 -fsigned-char -fwrapv \
+	-fno-strict-aliasing $(ACCEPTED) $(SF) $(DEFS)
+accepts= $(shell $(CC) -Werror $(1) -E -x c /dev/null >/dev/null 2>&1 \
+	&& echo $(1))
+ACCEPTED:= $(call accepts,-Wno-error=return-type) \
+	$(call accepts,-Wno-error=incompatible-function-pointer-types) \
+	$(call accepts,-Wno-error=int-conversion)
+CRLIB=	-lcurses -lcrypt
+HDRS=	rogue.h mach_dep.h network.h
+OBJS=	vers.o actions.o bolt.o chase.o command.o daemon.o daemons.o eat.o \
+	effects.o fight.o encumb.o help.o init.o io.o list.o main.o maze.o \
+	misc.o monsters.o mons_def.o move.o n_level.o options.o outside.o \
+	pack.o passages.o player.o potions.o rg.o rings.o rip.o rooms.o \
+	save.o scrolls.o sticks.o things.o trader.o util.o weapons.o wear.o \
+	wizard.o rogue.o
+
+xrogue: $(OBJS)
+	$(CC) $(CFLAGS) $(REQUIRED) $(LDFLAGS) -o xrogue $(OBJS) $(CRLIB)
+
+.c.o:
+	$(CC) $(CFLAGS) $(CPPFLAGS) $(REQUIRED) -c $<
+
+$(OBJS): $(HDRS)
+
+#
+# 'make -f Makefile.linux check' builds check/xrogue with the address
+# sanitizer.  That xrogue stops with a report on any read or write
+# outside an array and on any use of freed memory.  DUMP keeps xrogue
+# from catching the fault signals itself.
+#
+.PHONY: check
+check:
+	mkdir -p check
+	cd check && ln -sf ../*.c ../*.h ../Makefile.linux . && \
+	$(MAKE) -f Makefile.linux xrogue \
+	    DEFS="-DDUMP -fsanitize=address -fno-omit-frame-pointer"
+
+#
+# 'make -f Makefile.linux install' makes the directory the score file
+# goes in, if it is not there yet; xrogue makes the file itself.  Run
+# it as whoever built xrogue: under sudo, $(HOME) may be root's.  A
+# HOME with a space or a quote in it is not handled; give a SCOREFILE
+# without them.
+#
+.PHONY: install
+install:
+	@test -n "$(SCOREFILE)" || { echo "SCOREFILE is not set"; exit 1; }
+	mkdir -p "$(dir $(SCOREFILE))"
+
+clean:
+	rm -f $(OBJS) xrogue
+	rm -rf check
