@@ -5,6 +5,7 @@
 #include <stdarg.h>
 #include <curses.h>
 #include <ctype.h>
+#include <errno.h>
 #include "rogue.h"
 
 /*
@@ -421,14 +422,18 @@ line_two:
  *      bits, then its lower seven.  The windows the game reads from
  *      have the keypad on, and wgetch() gives a key from it as one of
  *      curses' KEY_ codes, which run up to 0777.  A code above that,
- *      which the game has no use for, is read past and not kept.  ERR
- *      is not a key, and is not kept.
+ *      which the game has no use for, is read past and not kept.
+ *
+ *      wgetch() gives ERR when there is nothing to read.  At the end of
+ *      the input it does so every time it is called, so count the
+ *      times, and after a hundred end the game with auto_save().  A
+ *      read that a signal interrupted is not counted.
  */
 
 readchar(win)
 WINDOW *win;
 {
-    register int ch;
+    register int ch, cnt = 0;
     char c, c2;
 
     if (rg_replay(&c)) {
@@ -438,10 +443,9 @@ WINDOW *win;
             rg_refuse("Sorry, saved game is damaged.");
         return (c & 0177) << 7 | (c2 & 0177);
     }
-    while ((ch = wgetch(win)) > 0777)
-        continue;
-    if (ch == ERR)
-        return ch;
+    for (errno = 0; (ch = wgetch(win)) == ERR || ch > 0777; errno = 0)
+        if (ch == ERR && errno != EINTR && cnt++ > 100)
+            auto_save();
     if (ch < 0200)
         rg_key(ch);
     else {
