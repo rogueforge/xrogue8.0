@@ -271,7 +271,8 @@ short monst;
     if (!rg_result(amount, flags, monst))
         mvaddstr(lines - 2, 0, "Sorry, no record of this game could be written.");
     signal(SIGHUP, SIG_IGN);
-    signal(SIGINT, byebye);
+    if (flags != WINNER)        /* total_winner() ignores it */
+        signal(SIGINT, byebye);
     if (level == 0 && max_level == 0) 
         amount = 0; /*don't count if quit early */
     if (flags == CHICKEN)
@@ -330,7 +331,7 @@ short monst;
      * endwin() calls in byebye() will and this results in a core dump.
      */
     if (flags == SCOREIT) signal(SIGINT, SIG_DFL);
-    else signal(SIGINT, byebye);
+    else if (flags != WINNER) signal(SIGINT, byebye);
 
     if (later)
         prbuf[0] = '\0';                /* no reply yet */
@@ -901,6 +902,8 @@ total_winner()
     register long oldpurse;
     struct sigaction sa, ohup, oterm;
 
+    signal(SIGINT, SIG_IGN);    /* the game is won: don't quit it now */
+    signal(SIGQUIT, SIG_IGN);
     clear();
     standout();
     addstr("                                                               \n");
