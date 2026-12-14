@@ -72,6 +72,8 @@
 #define GLEVEL		level
 #define GAMOUNT		unsigned long	/* what score() is given */
 #define GFAULT(m)	((m) == D_SIGNAL)	/* a fault in the game */
+extern int endsig;			/* a signal ended the winner's wait */
+#define GSPACEDONE	(endsig != 0)
 #define GDEAD		FALSE		/* not to be given back */
 
 /* The random numbers: where they have got to */
