@@ -197,6 +197,43 @@ register short monst;
 }
 
 /*
+ * end_pack:
+ *      Wait for return under the screen a game that is over ended on,
+ *      and show the pack of a hero who died or quit.
+ */
+static
+end_pack(flags)
+int flags;
+{
+    char *packend;
+
+    if (flags != WINNER) {
+        if (flags == CHICKEN)
+            packend = "when you quit";
+        else
+            packend = "at your untimely demise";
+        mvaddstr(lines - 1, 0, retstr);
+        refresh();
+        getnstr(prbuf, LINELEN);
+        showpack(packend);
+    }
+}
+
+/*
+ * end_reply:
+ *      Wait for return under the last screen, and take the reply, which
+ *      can ask for the list of scores in another form.
+ */
+static
+end_reply()
+{
+    mvaddstr(lines - 1, 0, retstr);
+    refresh();
+    fflush(stdout);
+    getnstr(prbuf, LINELEN);
+}
+
+/*
  * score -- figure score and post it.
  */
 
@@ -229,7 +266,7 @@ short monst;
         "somehow left",
     };
     void endit();
-    char *packend;
+    bool later;
 
     if (!rg_result(amount, flags, monst))
         mvaddstr(lines - 2, 0, "Sorry, no record of this game could be written.");
@@ -237,19 +274,17 @@ short monst;
     signal(SIGINT, byebye);
     if (level == 0 && max_level == 0) 
         amount = 0; /*don't count if quit early */
-    if (flags != WINNER && flags != SCOREIT && flags != UPDATE) {
-        if (flags == CHICKEN) {
-            packend = "when you quit";
-	    amount = amount / 100;
-	    }
-        else
-            packend = "at your untimely demise";
-        mvaddstr(lines - 1, 0, retstr);
-        refresh();
-        getnstr(prbuf, LINELEN);
-        showpack(packend);
-    }
-    purse = 0;  /* Steal all the gold */
+    if (flags == CHICKEN)
+        amount = amount / 100;
+    /*
+     * The waits under the last screens come once the score is written,
+     * but for a wizard, whose reply says what to do with the table
+     */
+    later = (flags != SCOREIT && flags != UPDATE && !wizard);
+    if (flags != SCOREIT && flags != UPDATE && !later)
+        end_pack(flags);
+    if (!later)
+        purse = 0;  /* Steal all the gold */
 
     /*
      * Open file and read list
@@ -261,7 +296,11 @@ short monst;
 #else
         score_fd = open(score_file, O_CREAT|O_RDWR, 0666);
 #endif
-    if ((fd = score_fd) < 0) return;
+    if ((fd = score_fd) < 0) {
+        if (later)
+            end_pack(flags);
+        return;
+    }
     outfd = fd;
 
 #ifndef SYSTEM
@@ -293,13 +332,10 @@ short monst;
     if (flags == SCOREIT) signal(SIGINT, SIG_DFL);
     else signal(SIGINT, byebye);
 
-    if (flags != SCOREIT && flags != UPDATE)
-    {
-        mvaddstr(lines - 1, 0, retstr);
-        refresh();
-        fflush(stdout);
-        getnstr(prbuf, LINELEN);
-    }
+    if (later)
+        prbuf[0] = '\0';                /* no reply yet */
+    else if (flags != SCOREIT && flags != UPDATE)
+        end_reply();
 
     /* Check for special options */
     if (strcmp(prbuf, "names") == 0)
@@ -316,7 +352,13 @@ short monst;
 
     /* Read the score and convert it to a compatible format */
     compatstr = (char *) malloc(NUMSCORE * SCORELEN);
-    if (compatstr == NULL) return;
+    if (compatstr == NULL) {
+        if (later) {
+            end_pack(flags);
+            end_reply();
+        }
+        return;
+    }
     if (!waswizard || prflags == EDITSCORE)
         locked = hold_sc(fd);   /* closing the file lets it go */
     num_read = encread(compatstr, (long)(NUMSCORE * SCORELEN), fd); 
@@ -550,6 +592,13 @@ short monst;
 
     if (prflags != EDITSCORE)
         put_scores(top_ten, compatstr, outfd, !waswizard && locked);
+    if (later) {
+        end_pack(flags);
+        purse = 0;      /* Steal all the gold */
+        end_reply();
+        if (strcmp(prbuf, "names") == 0)
+            prflags = REALLIFE;
+    }
     if (flags != UPDATE) {
         if (flags != SCOREIT) {
             clear();
