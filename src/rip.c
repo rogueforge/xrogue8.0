@@ -234,7 +234,44 @@ end_reply()
 }
 
 /*
+ * Held, Holding:
+ *      What score() blocked before hold_sigs() held back a hangup
+ *      and a terminate, and whether it is holding them; let_sigs()
+ *      lets them come, once the table is written or left alone.
+ */
+static sigset_t Held;
+static bool Holding = FALSE;
+
+static
+hold_sigs()
+{
+    sigset_t hold;
+
+    sigemptyset(&hold);
+    sigaddset(&hold, SIGHUP);
+    sigaddset(&hold, SIGTERM);
+    sigprocmask(SIG_BLOCK, &hold, &Held);
+    Holding = TRUE;
+}
+
+static
+let_sigs()
+{
+    if (Holding) {
+        Holding = FALSE;
+        sigprocmask(SIG_SETMASK, &Held, (sigset_t *) NULL);
+    }
+}
+
+/*
  * score -- figure score and post it.
+ *
+ * A hangup or a terminate while the game that has ended is scored,
+ * the wait for the lock on the table above all, would end it with the
+ * score not in the table.  Hold them back until the table is written
+ * or left alone; they then come, and end the game as before.  A
+ * wizard is asked first what to do with the table, and they are held
+ * only once he has answered.
  */
 
 /* VARARGS2 */
@@ -268,6 +305,8 @@ short monst;
     void endit();
     bool later;
 
+    if (flags != SCOREIT && flags != UPDATE && !wizard)
+        hold_sigs();            /* as later is worked out below */
     if (!rg_result(amount, flags, monst))
         mvaddstr(lines - 2, 0, "Sorry, no record of this game could be written.");
     signal(SIGHUP, SIG_IGN);
@@ -298,6 +337,7 @@ short monst;
         score_fd = open(score_file, O_CREAT|O_RDWR, 0666);
 #endif
     if ((fd = score_fd) < 0) {
+        let_sigs();
         if (later)
             end_pack(flags);
         return;
@@ -335,8 +375,10 @@ short monst;
 
     if (later)
         prbuf[0] = '\0';                /* no reply yet */
-    else if (flags != SCOREIT && flags != UPDATE)
+    else if (flags != SCOREIT && flags != UPDATE) {
         end_reply();
+        hold_sigs();            /* the wizard has answered */
+    }
 
     /* Check for special options */
     if (strcmp(prbuf, "names") == 0)
@@ -354,6 +396,7 @@ short monst;
     /* Read the score and convert it to a compatible format */
     compatstr = (char *) malloc(NUMSCORE * SCORELEN);
     if (compatstr == NULL) {
+        let_sigs();
         if (later) {
             end_pack(flags);
             end_reply();
@@ -405,6 +448,7 @@ short monst;
         if (errors) {
             close(outfd);
             free(compatstr);
+            let_sigs();
             return;
         }
     }
@@ -591,8 +635,10 @@ short monst;
 /*   if (flags != SCOREIT && flags != UPDATE && prflags != EDITSCORE)
         endwin();       */
 
-    if (prflags != EDITSCORE)
+    if (prflags != EDITSCORE) {
         put_scores(top_ten, compatstr, outfd, !waswizard && locked);
+        let_sigs();
+    }
     if (later) {
         end_pack(flags);
         purse = 0;      /* Steal all the gold */
@@ -687,6 +733,7 @@ short monst;
     }
     if (prflags == EDITSCORE)
         put_scores(top_ten, compatstr, outfd, locked);
+    let_sigs();
 }
 
 put_scores(scores, compatstr, outfd, changed)
